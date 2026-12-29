@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fast_DS — Offline FAST-DS 2026 & Schedule FA Helper</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8; --border: #334155; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); }
+    .container { max-width: 960px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 1.6rem; color: var(--accent); }
+    .sub { color: var(--muted); margin-bottom: 24px; font-size: 0.9rem; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+    h2 { margin: 0 0 14px; font-size: 1.15rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    input, select { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: #0f172a; color: var(--text); }
+    button { background: var(--accent); color: #0f172a; border: none; border-radius: 6px; padding: 9px 16px; font-weight: 600; cursor: pointer; margin-top: 12px; }
+    button.sec { background: transparent; color: var(--accent); border: 1px solid var(--accent); margin-left: 8px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.82rem; }
+    th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+    th { background: #0f172a; color: var(--muted); }
+    .badge { display: inline-block; background: #0ea5e922; color: var(--accent); border: 1px solid #38bdf844; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Fast_DS <span class="badge">100% Offline</span></h1>
+    <div class="sub">Local FAST-DS 2026 &amp; Schedule FA (Table A2) CSV Helper. No data leaves your browser.</div>
+
+    <div class="card">
+      <h2>1. SBI TTBR Rates (Foreign Currency → INR)</h2>
+      <div class="grid">
+        <div><label>Peak Rate (INR/USD)</label><input id="peakRate" type="number" step="0.01" value="90.60" /></div>
+        <div><label>Closing Rate on 31 Dec (INR/USD)</label><input id="closeRate" type="number" step="0.01" value="89.47" /></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2. Add Schedule FA — Table A2 Custodial Account</h2>
+      <div class="grid">
+        <div><label>Country Name</label><input id="country" value="UNITED STATES OF AMERICA" /></div>
+        <div><label>Country Code</label><input id="code" value="2" /></div>
+        <div><label>Institution Name (no commas)</label><input id="inst" placeholder="Morgan Stanley Smith Barney LLC" /></div>
+        <div><label>Address (no commas)</label><input id="addr" placeholder="1 New York Plaza New York NY" /></div>
+        <div><label>ZIP Code</label><input id="zip" placeholder="10004" /></div>
+        <div><label>Account Number</label><input id="acct" placeholder="123-456789-012" /></div>
+        <div><label>Status</label>
+          <select id="status"><option value="OWNER">OWNER</option><option value="BENEFICIAL_OWNER">BENEFICIAL_OWNER</option><option value="BENIFICIARY">BENIFICIARY</option></select>
+        </div>
+        <div><label>Opening Date (YYYY-MM-DD)</label><input id="openDate" value="2023-09-01" /></div>
+        <div><label>Peak Balance (USD)</label><input id="peakUsd" type="number" step="0.01" value="0" /></div>
+        <div><label>Closing Balance (USD)</label><input id="closeUsd" type="number" step="0.01" value="0" /></div>
+        <div><label>Nature of Amount</label>
+          <select id="nature"><option value="N">N - No Amount</option><option value="D">D - Dividend</option><option value="I">I - Interest</option><option value="S">S - Sale Proceeds</option><option value="O">O - Other</option></select>
+        </div>
+        <div><label>Amount Paid/Credited (INR)</label><input id="amtInr" type="number" value="0" /></div>
+      </div>
+      <button onclick="addRow()">+ Add Account</button>
+      <button class="sec" onclick="downloadCSV()">Download Table A2 CSV</button>
+      <button class="sec" onclick="clearRows()">Clear</button>
+      <table id="preview">
+        <thead><tr><th>Account</th><th>Institution</th><th>Status</th><th>Opened</th><th>Peak INR</th><th>Close INR</th><th>Nature</th><th>Amount</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+  <script>
+    const HEADER = '"Country/Region name","Country Name and Code","Name of financial institution","Address of financial institution","ZIP Code","Account Number","Status","Account opening date","Peak Balance During the Period","Closing balance","Nature of Amount","Amount",';
+    const rows = [];
+    const strip = s => (s || '').replace(/[,"]+/g, ' ').trim();
+    function addRow() {
+      const pr = parseFloat(document.getElementById('peakRate').value) || 0;
+      const cr = parseFloat(document.getElementById('closeRate').value) || 0;
+      const r = {
+        country: strip(document.getElementById('country').value),
+        code: strip(document.getElementById('code').value),
+        inst: strip(document.getElementById('inst').value),
+        addr: strip(document.getElementById('addr').value),
+        zip: strip(document.getElementById('zip').value).slice(0, 8),
+        acct: strip(document.getElementById('acct').value),
+        status: document.getElementById('status').value,
+        openDate: document.getElementById('openDate').value.trim(),
+        peakInr: Math.round((parseFloat(document.getElementById('peakUsd').value) || 0) * pr),
+        closeInr: Math.round((parseFloat(document.getElementById('closeUsd').value) || 0) * cr),
+        nature: document.getElementById('nature').value,
+        amtInr: Math.round(parseFloat(document.getElementById('amtInr').value) || 0),
+      };
+      if (!r.inst || !r.acct) return alert('Institution and Account Number are required.');
+      rows.push(r); render();
+    }
+    function clearRows() { rows.length = 0; render(); }
+    function render() {
+      const tb = document.querySelector('#preview tbody');
+      tb.innerHTML = rows.map(r => `<tr><td>${r.acct}</td><td>${r.inst}</td><td>${r.status}</td><td>${r.openDate}</td><td>${r.peakInr}</td><td>${r.closeInr}</td><td>${r.nature}</td><td>${r.amtInr}</td></tr>`).join('');
+    }
+    function downloadCSV() {
+      if (!rows.length) return alert('Add at least one account first.');
+      const lines = [HEADER, ...rows.map(r => [r.country,r.code,r.inst,r.addr,r.zip,r.acct,r.status,r.openDate,r.peakInr,r.closeInr,r.nature,r.amtInr].join(','))];
+      const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Schedule_FA_Table_A2_Upload.csv';
+      a.click();
+    }
+  </script>
+</body>
+</html>

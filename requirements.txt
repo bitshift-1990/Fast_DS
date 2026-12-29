@@ -1,0 +1,3 @@
+# Pure Python standard library for core CLI.
+# Add optional deps below as needed:
+# pandas>=2.0
