@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Fast_DS — Plain-English Foreign Asset (Schedule FA) &amp; FAST-DS Helper</title>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8; --border: #334155; --warn: #fbbf24; }
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f1f5f9; --muted: #94a3b8; --accent: #38bdf8; --border: #334155; --warn: #fbbf24; --err: #f87171; }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; padding: 24px; background: var(--bg); color: var(--text); line-height: 1.5; }
     .container { max-width: 980px; margin: 0 auto; }
@@ -19,6 +19,9 @@
     label { display: block; font-size: 0.8rem; color: #cbd5e1; margin-bottom: 4px; }
     small { display: block; color: var(--muted); font-size: 0.74rem; margin-top: 2px; }
     input, select { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: #0f172a; color: var(--text); }
+    input.invalid { border-color: var(--err); }
+    .field-error { color: var(--err); font-size: 0.74rem; margin-top: 3px; display: none; }
+    .field-error.visible { display: block; }
     button { background: var(--accent); color: #0f172a; border: none; border-radius: 6px; padding: 9px 16px; font-weight: 600; cursor: pointer; margin-top: 14px; }
     button.sec { background: transparent; color: var(--accent); border: 1px solid var(--accent); margin-left: 8px; }
     table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 0.82rem; }
@@ -38,8 +41,8 @@
       <h2>Step 1: Exchange Rates (SBI TTBR)</h2>
       <p class="help">Enter State Bank of India's TTBR for CY 2025: highest (peak) rate and 31 Dec closing rate.</p>
       <div class="grid">
-        <div><label>Peak Rate (INR/USD)</label><input id="peakRate" type="number" step="0.01" value="90.60" /><small>For peak balance.</small></div>
-        <div><label>Closing Rate (INR/USD)</label><input id="closeRate" type="number" step="0.01" value="89.47" /><small>For 31 Dec balance.</small></div>
+        <div><label>Peak Rate (INR/USD)</label><input id="peakRate" type="number" step="0.01" value="90.60" /><small>For peak balance. Verify for your tax year (Rule 115 / SBI TTBR).</small></div>
+        <div><label>Closing Rate (INR/USD)</label><input id="closeRate" type="number" step="0.01" value="89.47" /><small>For 31 Dec balance. Verify for your tax year (Rule 115 / SBI TTBR).</small></div>
       </div>
     </div>
     <div class="card">
@@ -52,10 +55,10 @@
         <div><label>Address</label><input id="addr" placeholder="1 New York Plaza New York NY" /></div>
         <div><label>ZIP</label><input id="zip" placeholder="10004" /></div>
         <div><label>Account #</label><input id="acct" placeholder="123-456789-012" /></div>
-        <div><label>Status</label><select id="status"><option value="OWNER">OWNER</option><option value="BENEFICIAL_OWNER">BENEFICIAL_OWNER</option><option value="BENIFICIARY">BENIFICIARY</option></select></div>
-        <div><label>Opened (YYYY-MM-DD)</label><input id="openDate" value="2023-09-01" /></div>
-        <div><label>Peak USD</label><input id="peakUsd" type="number" step="0.01" value="0" /></div>
-        <div><label>Closing USD</label><input id="closeUsd" type="number" step="0.01" value="0" /></div>
+        <div><label>Status</label><select id="status"><option value="OWNER">OWNER</option><option value="BENEFICIAL_OWNER">BENEFICIAL_OWNER</option><option value="BENIFICIARY">BENIFICIARY</option></select><small>BENIFICIARY is the portal's exact spelling — not a typo.</small></div>
+        <div><label>Opened</label><input id="openDate" type="date" value="2023-09-01" /><span id="openDateErr" class="field-error">Required. Must be a valid date.</span></div>
+        <div><label>Peak USD</label><input id="peakUsd" type="number" step="0.01" value="" placeholder="e.g. 1500.00" /><span id="peakUsdErr" class="field-error">Enter a number (use 0 if not applicable).</span></div>
+        <div><label>Closing USD</label><input id="closeUsd" type="number" step="0.01" value="" placeholder="e.g. 1200.00" /><span id="closeUsdErr" class="field-error">Enter a number (use 0 if not applicable).</span></div>
         <div><label>Nature</label><select id="nature"><option value="N">N — None</option><option value="D">D — Dividend</option><option value="I">I — Interest</option><option value="S">S — Sale</option><option value="O">O — Other</option></select></div>
         <div><label>Amount (INR)</label><input id="amtInr" type="number" value="0" /></div>
       </div>
@@ -82,29 +85,83 @@
     function addRow() {
       const pr = parseFloat(document.getElementById('peakRate').value) || 0;
       const cr = parseFloat(document.getElementById('closeRate').value) || 0;
+
+      // Collect values
+      const openDateEl  = document.getElementById('openDate');
+      const peakUsdEl   = document.getElementById('peakUsd');
+      const closeUsdEl  = document.getElementById('closeUsd');
+
+      const openDateVal = openDateEl.value.trim();
+      const peakUsdVal  = peakUsdEl.value.trim();
+      const closeUsdVal = closeUsdEl.value.trim();
+
+      // Validate date
+      const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(openDateVal);
+      openDateEl.classList.toggle('invalid', !dateOk);
+      document.getElementById('openDateErr').classList.toggle('visible', !dateOk);
+
+      // Validate numeric fields — must not be blank
+      const peakOk  = peakUsdVal  !== '' && !isNaN(Number(peakUsdVal));
+      const closeOk = closeUsdVal !== '' && !isNaN(Number(closeUsdVal));
+      peakUsdEl.classList.toggle('invalid', !peakOk);
+      document.getElementById('peakUsdErr').classList.toggle('visible', !peakOk);
+      closeUsdEl.classList.toggle('invalid', !closeOk);
+      document.getElementById('closeUsdErr').classList.toggle('visible', !closeOk);
+
+      if (!dateOk || !peakOk || !closeOk) return;
+
       const r = {
         country: strip(document.getElementById('country').value), code: strip(document.getElementById('code').value),
         inst: strip(document.getElementById('inst').value), addr: strip(document.getElementById('addr').value),
         zip: strip(document.getElementById('zip').value).slice(0, 8), acct: strip(document.getElementById('acct').value),
-        status: document.getElementById('status').value, openDate: document.getElementById('openDate').value.trim(),
-        peakInr: Math.round((parseFloat(document.getElementById('peakUsd').value) || 0) * pr),
-        closeInr: Math.round((parseFloat(document.getElementById('closeUsd').value) || 0) * cr),
+        status: document.getElementById('status').value, openDate: openDateVal,
+        peakInr: Math.round(Number(peakUsdVal) * pr),
+        closeInr: Math.round(Number(closeUsdVal) * cr),
         nature: document.getElementById('nature').value, amtInr: Math.round(parseFloat(document.getElementById('amtInr').value) || 0),
       };
       if (!r.inst || !r.acct) return alert('Institution and Account # are required.');
       rows.push(r); render();
     }
     function clearRows() { rows.length = 0; render(); }
-    function render() {
-      document.querySelector('#preview tbody').innerHTML = rows.map(r => `<tr><td>${r.acct}</td><td>${r.inst}</td><td>${r.status}</td><td>${r.openDate}</td><td>${r.peakInr}</td><td>${r.closeInr}</td><td>${r.nature}</td><td>${r.amtInr}</td></tr>`).join('');
+
+    // Escape HTML entities before inserting user-supplied text into the DOM.
+    function esc(s) {
+      return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
+
+    function render() {
+      document.querySelector('#preview tbody').innerHTML = rows.map(r =>
+        `<tr><td>${esc(r.acct)}</td><td>${esc(r.inst)}</td><td>${esc(r.status)}</td>` +
+        `<td>${esc(r.openDate)}</td><td>${esc(r.peakInr)}</td><td>${esc(r.closeInr)}</td>` +
+        `<td>${esc(r.nature)}</td><td>${esc(r.amtInr)}</td></tr>`
+      ).join('');
+    }
+
+    // Wrap every CSV field in double-quotes and escape any embedded double-quotes
+    // by doubling them (RFC 4180). This matches the quoting style of HEADER.
+    function csvField(v) { return '"' + String(v).replace(/"/g, '""') + '"'; }
+
     function downloadCSV() {
       if (!rows.length) return alert('Add an account first.');
-      const lines = [HEADER, ...rows.map(r => [r.country,r.code,r.inst,r.addr,r.zip,r.acct,r.status,r.openDate,r.peakInr,r.closeInr,r.nature,r.amtInr].join(','))];
+      const dataRows = rows.map(r =>
+        [r.country, r.code, r.inst, r.addr, r.zip, r.acct,
+         r.status, r.openDate, r.peakInr, r.closeInr, r.nature, r.amtInr]
+        .map(csvField).join(',') + ','
+      );
+      const lines = [HEADER, ...dataRows];
+      const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/csv;charset=utf-8;' }));
+      a.href = url;
       a.download = 'Schedule_FA_Table_A2_Upload.csv';
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
     }
   </script>
 </body>
