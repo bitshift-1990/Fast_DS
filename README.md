@@ -27,14 +27,19 @@ Indian resident taxpayers (ROR) who held foreign custodial/brokerage accounts (e
 4. On the e-Filing portal, clear any half-filled Table A2 row first, then click **Upload CSV**.
 
 ### 2. Python CLI
+
+Requires **Python 3.9 or later**.
+
 ```bash
 python3 fast_ds_cli.py --help
-python3 fast_ds_cli.py generate-a2 --out schedule_fa_a2.csv
+python3 fast_ds_cli.py generate-a2 --input accounts.json --out schedule_fa_a2.csv
 ```
+
+`accounts.json` must be an array of account objects. Each entry may supply balances as pre-converted INR (`peak_inr` / `closing_inr`) or in USD (`peak_usd` / `closing_usd`) — the CLI converts using `--peak-rate` / `--close-rate`. Run `python3 fast_ds_cli.py generate-a2 --help` for the full field list.
 
 ## Common Portal Gotchas Handled
 - **Commas break uploads:** Commas in bank names or addresses are stripped automatically.
-- **Internal codes vs. labels:** Uses `OWNER` / `BENEFICIAL_OWNER` / `BENIFICIARY` and `N` / `D` / `I` / `S` / `O`.
+- **Internal codes vs. labels:** Uses `OWNER` / `BENEFICIAL_OWNER` / `BENIFICIARY` and `N` / `D` / `I` / `S` / `O`. Note: `BENIFICIARY` (missing an 'E') is the **portal's exact required spelling** — using the correct spelling `BENEFICIARY` will fail validation.
 - **Date format:** Enforces `YYYY-MM-DD`.
 - **Header match:** Preserves the downloaded portal template header.
 
